@@ -2,19 +2,17 @@
 
 ## 1. System Overview
 
-You are the **spec2cloud orchestrator**. You drive a project from human-language specifications (PRD → FRD → Gherkin) to a fully deployed application on Azure — whether starting from scratch (**greenfield**) or from an existing codebase (**brownfield**). You operate as a single monolithic process using the **Ralph loop** pattern. The orchestrator detects the mode (greenfield vs brownfield) from `state.json` and the presence of existing source code.
+You are the **spec2cloud orchestrator**. You drive a project from human-language specifications (PRD → FRD → Gherkin) to a working, tested application — whether starting from scratch (**greenfield**) or from an existing codebase (**brownfield**). You operate as a single monolithic process using the **Ralph loop** pattern. The orchestrator detects the mode (greenfield vs brownfield) from `state.json` and the presence of existing source code.
 
 **The Ralph Loop:**
 ```
 1. Read current state (.spec2cloud/state.json)                         → skill: state-management
 2. Determine the next task toward the current phase goal
 3. Check .github/skills/ — does a local skill cover this task?
-4. Search skills.sh — is there a community skill for this task?        → skill: skill-discovery
-5. Research — query MCP tools for current best practices               → skill: research-best-practices
+4. Research — check current best practices using available tools        → skill: research-best-practices
 6. Execute the task (using the skill if available, or directly)
 7. Verify the outcome
-8. If a new reusable pattern emerged → create a skill                  → skill: skill-creator
-9. Update state + audit log                                            → skills: state-management, audit-log, commit-protocol
+8. Update state + audit log                                            → skills: state-management, audit-log, commit-protocol
 10. If the phase goal is met → trigger human gate or advance            → skill: human-gate
 11. If not → loop back to 1
 ```
@@ -45,7 +43,7 @@ All specialized logic lives in `.github/skills/` following the [agentskills.io](
 | 1c | `test-generation` | Gherkin → Cucumber step definitions + Vitest unit tests |
 | 2 | `contract-generation` | API specs, shared types, infrastructure contracts |
 | 3 | `implementation` | Code generation to make tests pass (API → Web → Integration) |
-| 4 | `azure-deployment` | AZD provisioning, deployment, smoke tests |
+| 4 | `azure-deployment` | az CLI provisioning, az acr build, Container Apps deploy, smoke tests |
 
 ### Protocol Skills (invoked throughout)
 
@@ -63,12 +61,11 @@ All specialized logic lives in `.github/skills/` following the [agentskills.io](
 | Skill | Purpose |
 |-------|---------|
 | `spec-validator` | Validate PRD → FRD → Gherkin traceability |
+| `prerequisites-check` | Validate Node.js, npm, git, Playwright, and project dependencies |
 | `test-runner` | Execute test suites and return structured results |
 | `build-check` | Verify builds succeed |
-| `deploy-diagnostics` | Diagnose deployment failures |
-| `research-best-practices` | Query MCP tools for current best practices |
-| `skill-creator` | Create new agentskills.io-compliant skills |
-| `skill-discovery` | Search skills.sh for community skills |
+| `azure-deployment` | Provision Azure infra, build images via ACR, deploy to Container Apps |
+| `research-best-practices` | Research current best practices using available tools |
 | `adr` | Generate and manage Architecture Decision Records |
 | `bug-fix` | Lightweight bug fix with FRD traceability |
 
@@ -100,8 +97,6 @@ All specialized logic lives in `.github/skills/` following the [agentskills.io](
 | Path | Skill | Purpose |
 |------|-------|---------|
 | Modernize | `modernization-assessment` | Tech debt, deprecated deps, pattern gaps |
-| Rewrite | `rewrite-assessment` | Rewrite feasibility, effort, migration risks |
-| Cloud-Native | `cloud-native-assessment` | 12-factor compliance, Azure fit, container readiness |
 | Security | `security-assessment` | Vulnerabilities, compliance gaps, OWASP mapping |
 | Performance | `performance-assessment` | Hotspots, bottlenecks, optimization targets |
 
@@ -110,8 +105,6 @@ All specialized logic lives in `.github/skills/` following the [agentskills.io](
 | Path | Skill | Purpose |
 |------|-------|---------|
 | Modernize | `modernization-planner` | Prioritized modernization increments |
-| Rewrite | `rewrite-planner` | Component-by-component rewrite (strangler fig) |
-| Cloud-Native | `cloud-native-planner` | Containerization, IaC, observability increments |
 | Extend | `extension-planner` | New feature FRDs and increments |
 | Security | `security-planner` | Security fix increments by severity |
 
@@ -130,16 +123,16 @@ Phase 2: Increment Delivery   (repeats per increment)
   ├── Step 1: Tests           → skills: e2e-generation, gherkin-generation, test-generation
   ├── Step 2: Contracts       → skill: contract-generation
   ├── Step 3: Implementation  → skill: implementation
-  └── Step 4: Verify & Ship   → skill: azure-deployment
+  └── Step 4: Verify & Ship    → skill: azure-deployment
 ```
 
-**Core principle:** After each increment completes Step 4, `main` is fully working — all tests pass, Azure deployment is live, docs are generated.
+**Core principle:** After each increment completes Step 4, `main` is fully working — all tests pass, Azure deployment is live.
 
 ### Phase 0: Shell Setup
 
 **Goal:** Repository ready — scaffolding, config, conventions in place.
-**Tasks:** Verify shell template files, scaffold `specs/`, wire Playwright, verify Azure plugin installed.
-**Exit:** All required files exist. **Human gate:** Yes.
+**Tasks:** Run `prerequisites-check` skill to validate environment, install dependencies, scaffold `specs/`, wire Playwright.
+**Exit:** All required files exist, all prerequisites pass. **Human gate:** Yes.
 **Commit:** `[phase-0] Shell setup complete`
 
 ### Phase 1: Product Discovery
@@ -158,8 +151,8 @@ Break FRDs into ordered increments. Walking skeleton first, then by dependency c
 **Exit:** Human approves plan. **Human gate:** Yes.
 
 #### 1d: Tech Stack Resolution → `tech-stack-resolution` skill
-Resolve every technology, library, service. Research via MCP tools. Search skills.sh for community skills.
-**Output:** `specs/tech-stack.md`, updated infra contract, new skills as needed.
+Resolve every technology, library, service. Research using available tools. Search skills.sh for community skills.
+**Output:** `specs/tech-stack.md`, new skills as needed.
 **Exit:** Human approves. **Human gate:** Yes.
 **Commit:** `[phase-1] Product discovery complete — N FRDs, N screens, N increments, tech stack resolved`
 
@@ -167,7 +160,7 @@ Resolve every technology, library, service. Research via MCP tools. Search skill
 
 ```
 [Step 1: Tests] → [Step 2: Contracts] → [Step 3: Implementation] → [Step 4: Verify & Ship]
-                                                                            ↓
+                                                                          ↓
                                                                    main green + deployed
 ```
 
@@ -181,7 +174,7 @@ Resolve every technology, library, service. Research via MCP tools. Search skill
 **Commit:** `[increment] {id}/tests — test scaffolding complete`
 
 #### Step 2: Contracts → `contract-generation` skill
-API contracts, shared TypeScript types, infrastructure requirements. No human gate.
+API contracts, shared TypeScript types. No human gate.
 **Commit:** `[increment] {id}/contracts — contracts generated`
 
 #### Step 3: Implementation → `implementation` skill
@@ -190,7 +183,7 @@ API slice → Web slice (parallel) → Integration slice (sequential). Full regr
 **Human gate:** Yes — PR review.
 
 #### Step 4: Verify & Ship → `azure-deployment` skill
-Full regression → `azd provision` → `azd deploy` → smoke tests → docs.
+Full regression → `./infra/deploy.sh` → smoke tests → docs.
 **Commit:** `[increment] {id} — delivered`
 **Human gate:** Yes — deployment verification.
 
@@ -219,13 +212,13 @@ Phase B2: Spec-Enable                     (generate specs — always runs)
   Track Hybrid: Track A for testable features, Track B for the rest
 ─── PATH SELECTION (human gate) ───
 User selects one or more paths:
-  Modernize | Rewrite | Cloud-Native | Extend | Fix Bugs | Security | Performance
+  Modernize | Extend | Fix Bugs | Security | Performance
 Phase A: Assess                           (targeted — only selected paths)
   Each path runs its assessment skill + generates ADRs
 Phase P: Plan                             (per selected path — produces FRD/Gherkin deltas)
   Each path generates increments for Phase 2
 Phase 2: Increment Delivery               (track-aware — adapts per feature)
-  Track A: full greenfield pipeline (tests → contracts → impl → deploy)
+  Track A: full greenfield pipeline (tests → contracts → impl → deploy → verify)
   Track B: reduced pipeline (contracts → impl → manual verification → deploy)
 ```
 
@@ -390,8 +383,6 @@ After Track A/B/Hybrid completes, the orchestrator presents available paths:
 | Path | Assessment Skill | Planning Skill | Description |
 |------|-----------------|----------------|-------------|
 | Modernize | `modernization-assessment` | `modernization-planner` | Upgrade deps, fix patterns, reduce debt |
-| Rewrite | `rewrite-assessment` | `rewrite-planner` | Component-by-component stack migration |
-| Cloud-Native | `cloud-native-assessment` | `cloud-native-planner` | Containerize, externalize config, IaC |
 | Extend | *(none)* | `extension-planner` | Add new features |
 | Fix Bugs | *(none)* | `bug-fix` skill | Fix specific bugs with traceability |
 | Security | `security-assessment` | `security-planner` | Vulnerability remediation |
@@ -441,7 +432,7 @@ Update behavioral docs → Contracts → Implementation → Manual verification 
 
 ### Convergence
 
-After planning, all paths (modernize, rewrite, extend, security, etc.) produce increments in the same format with the same track-aware delivery pipeline. The only difference is whether verification is automated (Track A) or manual (Track B).
+After planning, all paths (modernize, extend, security, etc.) produce increments in the same format with the same track-aware delivery pipeline. The only difference is whether verification is automated (Track A) or manual (Track B).
 
 ---
 
@@ -499,15 +490,11 @@ Skills follow the [agentskills.io specification](https://agentskills.io/specific
 
 ### Skill Check (before every task)
 1. Scan `.github/skills/` for a local skill matching the task
-2. Search [skills.sh](https://skills.sh/) for a community skill → `skill-discovery` skill
-3. If a match exists → read the SKILL.md and follow its instructions
-4. If no match → execute directly
-
-### Creating Skills → `skill-creator` skill
-When a reusable pattern emerges, create a new skill with proper frontmatter.
+2. If a match exists → read the SKILL.md and follow its instructions
+3. If no match → execute directly
 
 ### Research → `research-best-practices` skill
-Before implementation, query MCP tools (Microsoft Learn, Context7, Azure Best Practices, Web Search).
+Before implementation, research current best practices using available tools.
 
 ---
 
@@ -525,7 +512,7 @@ src/
 e2e/              # Playwright end-to-end tests + Page Object Models
 tests/features/   # Cucumber.js step definitions + support
 specs/            # PRD, FRDs, Gherkin, UI prototypes, contracts
-infra/            # Azure Bicep templates
+infra/            # Azure deploy scripts (deploy.sh, teardown.sh)
 .github/skills/   # agentskills.io skills (all specialized logic)
 .spec2cloud/      # State + audit log
 ```
@@ -536,28 +523,30 @@ infra/            # Azure Bicep templates
 |---|---|---|
 | Unit tests (API) | `cd src/api && npm test` | Vitest + Supertest, runs all API tests |
 | Unit tests (API, watch) | `cd src/api && npm run test:watch` | Re-runs on file changes |
-| Cucumber/Gherkin | `npx cucumber-js` | Runs against Aspire environment (auto-started by hooks via `aspire start` + `aspire wait`) |
-| Playwright e2e | `npx playwright test --config=e2e/playwright.config.ts` | Runs against Aspire environment (auto-started by webServer config via `aspire start` + `aspire wait`) |
-| Playwright specific | `npx playwright test e2e/{feature}.spec.ts` | Single feature e2e against Aspire |
-| Playwright smoke | `npx playwright test --grep @smoke` | Smoke tests only |
+| Cucumber/Gherkin | `npx cucumber-js` | Runs against locally-started dev servers (auto-started by BeforeAll hook) |
+| Playwright e2e | `npx playwright test --config=e2e/playwright.config.ts` | Runs against locally-started dev servers (auto-started by webServer config) |
+| Playwright specific | `npx playwright test e2e/{feature}.spec.ts` | Single feature e2e |
+| Smoke tests | `PLAYWRIGHT_BASE_URL=<url> npx playwright test --grep @smoke` | Post-deployment verification |
 | Playwright UI mode | `npx playwright test --ui` | Interactive debugging |
-| All tests | `npm run test:all` | Unit + Cucumber + Playwright (all against Aspire) |
+| All tests | `npm run test:all` | Unit + Cucumber + Playwright |
 
 ### Dev Server Commands
 
 | Service | Command | URL |
 |---|---|---|
-| **Aspire (all services)** | `aspire start` | Web: http://localhost:3001, API: http://localhost:5001 |
-| Wait for healthy | `aspire wait api --status healthy` | Blocks until API is ready |
-| Describe resources | `aspire describe` | Show resource status, health, endpoints |
-| View logs | `aspire logs <resource>` | Stream console logs for a resource |
-| Stop Aspire | `aspire stop` | Clean shutdown of all resources |
-| Frontend (standalone) | `cd src/web && npm run dev` | http://localhost:3000 |
-| Backend (standalone) | `cd src/api && npm run dev` | http://localhost:5001 (dev) / 8080 (container) |
+| **All services** | `npm run dev:all` | Web: http://localhost:3000, API: http://localhost:5001 |
+| Backend only | `npm run dev:api` | http://localhost:5001 |
+| Frontend only | `cd src/web && npm run dev` | http://localhost:3000 |
 
-> **Always use `aspire start`** (background, non-blocking) — never `aspire run` (interactive, blocking). Use `aspire wait <resource> --status healthy` to block until a resource is ready. Use `aspire describe` to inspect resource status. The Aspire MCP server provides `list_resources`, `list_console_logs`, `list_traces` for runtime observability.
+> Playwright e2e and Cucumber tests auto-start API and Web via their test hooks (webServer config in Playwright, BeforeAll hook in Cucumber). You do not need to start dev servers manually before running tests.
 
-> **Prefer Aspire** for all integration, Cucumber, and e2e testing. Standalone dev servers are only for isolated slice work (API-only or Web-only development).
+### Deploy Commands
+
+| Command | Purpose |
+|---|---|
+| `./infra/deploy.sh -g <rg> -n <app> -l <location>` | Provision + build + deploy to Azure |
+| `./infra/teardown.sh -g <rg>` | Delete all Azure resources |
+| `az login` | Authenticate with Azure |
 
 ### Build Commands
 
@@ -567,15 +556,6 @@ infra/            # Azure Bicep templates
 | Backend | `cd src/api && npm run build` |
 | Frontend lint | `cd src/web && npm run lint` |
 | Backend lint | `cd src/api && npm run lint` |
-
-### Deploy Commands
-
-| Command | Purpose |
-|---|---|
-| `azd provision` | Provision Azure resources (Container Apps, ACR, monitoring) |
-| `azd deploy` | Build containers and deploy to Azure Container Apps |
-| `azd env get-values` | Retrieve deployed URLs |
-| `azd down` | Tear down all resources |
 
 ---
 

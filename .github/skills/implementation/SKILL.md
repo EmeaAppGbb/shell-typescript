@@ -3,9 +3,9 @@ name: implementation
 description: >-
   Write application code to make failing tests pass using contract-driven,
   slice-based architecture. Implement API slice (Express routes, services),
-  Web slice (Next.js pages, components), and Integration slice (wire API+Web
-  via Aspire). Use when implementing features, making tests green, or wiring
-  frontend to backend.
+  Web slice (Next.js pages, components), and Integration slice (wire API+Web,
+  verify, and deploy). Use when implementing features, making tests green, or
+  wiring frontend to backend.
 ---
 
 # Implementation
@@ -35,7 +35,7 @@ Each increment decomposes into three slices executed in dependency order:
 |-------|-------------|-------|-----------|
 | API | Backend routes, services, models | Vitest + Supertest | Yes (with Web) |
 | Web | Frontend pages, components | Build + component tests | Yes (with API) |
-| Integration | Wire API + Web via Aspire | Cucumber + Playwright e2e | No (needs both) |
+| Integration | Wire API + Web and verify locally | Cucumber + Playwright e2e | No (needs both) |
 
 See `references/api-slice.md`, `references/web-slice.md`, and
 `references/integration-slice.md` for detailed procedures per slice.
@@ -141,13 +141,13 @@ See `references/web-slice.md` for the full procedure.
 
 ## Integration Slice — Overview
 
-Wire API + Web together via the Aspire environment. Replace all mocks with real
-API calls. All tests run against `aspire start`.
+Wire API + Web together and verify locally. Replace all mocks with real
+API calls. All tests run against locally-started dev servers.
 
 **Key rules:**
 - **Mock removal is mandatory.** No mock API calls may remain after this slice.
 - Use `API_URL` env var — never hardcode localhost.
-- Keep Aspire environment running across iterations.
+- Keep dev servers running across iterations.
 - Run only the relevant feature's e2e tests during this slice.
 - A feature is only "done" when all three slices are green.
 
@@ -166,13 +166,20 @@ After ALL features pass their integration slices, run the complete suite:
 6. Loop until ALL tests green.
 ```
 
-After regression passes, generate documentation: `npm run docs:generate`
+After regression passes, deploy the increment to Azure:
+
+```
+7. ./infra/deploy.sh -g <resource-group> -n <app-name>   # Provision + build + deploy
+8. Run smoke tests against the deployed URL to verify production.
+```
+
+Then generate documentation: `npm run docs:generate`
 
 ## Fast Feedback Practices
 
 - **Watch mode**: `cd src/api && npm run test:watch` for rapid API iteration.
 - **Targeted runs**: Run only slice-relevant tests until integration.
-- **Dev server**: Start Aspire once; keep running across features.
+- **Dev server**: Start dev servers once; keep running across features.
 - **Parallel slices**: API and Web slices can run simultaneously.
 - **Error reading**: Read complete error output before changing code.
 - **Incremental commits**: Commit after each slice passes.

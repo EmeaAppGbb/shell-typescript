@@ -144,20 +144,20 @@ Apply tags consistently:
 
 ---
 
-## Aspire Environment
+## Dev Server Environment
 
-All e2e tests run against the **Aspire-managed environment**. The Playwright config already handles this:
+All e2e tests run against **locally-started dev servers**. The Playwright config handles this:
 
-- `webServer` in `e2e/playwright.config.ts` starts `aspire start` + `aspire wait web`
-- Base URL defaults to `http://localhost:3001` (Aspire web port)
-- API is available at `http://localhost:5001` (Aspire API port)
-- Running locally via Aspire is **non-negotiable** — never start API/Web individually
+- `webServer` in `e2e/playwright.config.ts` starts the API and Web dev servers
+- Base URL defaults to `http://localhost:3000` (Web dev server port)
+- API is available at `http://localhost:5001` (API dev server port)
+- Tests run against local dev servers — no container or orchestration tooling needed
 
-Do NOT modify the Playwright config or webServer setup. Your tests run against the Aspire environment automatically.
+Do NOT modify the Playwright config or webServer setup. Your tests run against the dev servers automatically.
 
-### Post-Deployment E2E Verification
+### Local E2E Verification
 
-After every Azure deployment, the **full E2E suite** (not just `@smoke`) must pass against the deployed URL. This is enforced by the `azure-deployment` skill. When writing e2e tests, ensure they work with both local Aspire and deployed URLs via `PLAYWRIGHT_BASE_URL`.
+When writing e2e tests, ensure they work with both local dev servers and configurable URLs via `PLAYWRIGHT_BASE_URL`.
 
 ---
 

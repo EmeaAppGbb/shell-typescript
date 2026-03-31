@@ -18,16 +18,17 @@ Thank you for your interest in contributing! This document provides guidelines f
 ### Running locally
 
 ```bash
-npm run dev:aspire        # Recommended: all services via Aspire
-npm run dev:all           # Alternative: API + Web + Docs concurrently
+npm run dev:all           # API + Web concurrently
+npm run dev:api           # API only
+npm run dev               # Web only
 ```
 
 ### Running tests
 
 ```bash
 npm run test:api          # Unit tests (API)
-npm run test:cucumber     # BDD tests (requires Aspire)
-npm run test:e2e          # End-to-end tests (requires Aspire)
+npm run test:cucumber     # BDD tests
+npm run test:e2e          # End-to-end tests
 npm run test:all          # All tests
 ```
 
@@ -35,6 +36,14 @@ npm run test:all          # All tests
 
 ```bash
 npm run build:all         # Production build (API + Web)
+```
+
+## Deploying
+
+```bash
+# Deploy to Azure (requires az CLI)
+az login
+./infra/deploy.sh -g <resource-group> -n <app-name>
 ```
 
 ## How to Contribute

@@ -2,16 +2,17 @@ import { Before, After, AfterStep, BeforeAll, AfterAll, setDefaultTimeout } from
 import { CustomWorld } from './world';
 import * as fs from 'fs';
 import * as path from 'path';
-import { execSync, ChildProcess } from 'child_process';
+import { execSync, spawn, ChildProcess } from 'child_process';
 
 setDefaultTimeout(30_000);
 
 const SCREENSHOT_BASE_DIR = path.resolve(process.cwd(), 'docs', 'screenshots');
 const GENERATE_SCREENSHOTS = process.env.GENERATE_SCREENSHOTS === 'true';
-const WEB_URL = process.env.WEB_URL || 'http://localhost:3001';
+const WEB_URL = process.env.WEB_URL || 'http://localhost:3000';
 const API_URL = process.env.API_URL || 'http://localhost:5001';
 
-let aspireStarted = false;
+let apiProcess: ChildProcess | null = null;
+let webProcess: ChildProcess | null = null;
 
 async function isServerRunning(url: string): Promise<boolean> {
   try {
@@ -22,46 +23,40 @@ async function isServerRunning(url: string): Promise<boolean> {
   }
 }
 
-function isAspireRunning(): boolean {
-  try {
-    const output = execSync('aspire ps --format Json --nologo 2>/dev/null', { encoding: 'utf-8' });
-    const parsed = JSON.parse(output);
-    return Array.isArray(parsed) && parsed.length > 0;
-  } catch {
-    return false;
+async function waitForServer(url: string, timeoutMs = 30000): Promise<void> {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    if (await isServerRunning(url)) return;
+    await new Promise(r => setTimeout(r, 500));
   }
+  throw new Error(`Server at ${url} did not start within ${timeoutMs}ms`);
 }
 
 BeforeAll(async function () {
   fs.mkdirSync(SCREENSHOT_BASE_DIR, { recursive: true });
 
-  // Use Aspire to orchestrate all services (API + Web)
+  // Start API server if not already running
   if (!(await isServerRunning(`${API_URL}/health`))) {
-    if (!isAspireRunning()) {
-      console.log('Starting Aspire AppHost...');
-      execSync('aspire start --nologo', {
-        cwd: process.cwd(),
-        stdio: 'inherit',
-        timeout: 60000,
-      });
-      aspireStarted = true;
-    }
-
-    // Wait for API to be healthy
-    console.log('Waiting for API to be healthy...');
-    execSync('aspire wait api --status healthy --timeout 60 --nologo', {
-      stdio: 'inherit',
-      timeout: 70000,
+    console.log('Starting API server...');
+    apiProcess = spawn('npm', ['run', 'dev'], {
+      cwd: path.resolve(process.cwd(), 'src/api'),
+      stdio: 'pipe',
+      detached: true,
     });
+    await waitForServer(`${API_URL}/health`);
+    console.log('API server is healthy.');
+  }
 
-    // Wait for Web to be healthy when generating screenshots or running @ui tests
-    if (GENERATE_SCREENSHOTS) {
-      console.log('Waiting for Web to be healthy...');
-      execSync('aspire wait web --status healthy --timeout 60 --nologo', {
-        stdio: 'inherit',
-        timeout: 70000,
-      });
-    }
+  // Start Web server for @ui tests or screenshots
+  if (GENERATE_SCREENSHOTS && !(await isServerRunning(WEB_URL))) {
+    console.log('Starting Web server...');
+    webProcess = spawn('npm', ['run', 'dev'], {
+      cwd: path.resolve(process.cwd(), 'src/web'),
+      stdio: 'pipe',
+      detached: true,
+    });
+    await waitForServer(WEB_URL);
+    console.log('Web server is ready.');
   }
 });
 
@@ -137,9 +132,13 @@ After(async function (this: CustomWorld, { result }) {
 });
 
 AfterAll(async function () {
-  // Stop Aspire if we started it
-  if (aspireStarted) {
-    try { execSync('aspire stop --nologo', { stdio: 'inherit', timeout: 15000 }); } catch { /* already stopped */ }
-    aspireStarted = false;
+  // Stop servers if we started them
+  if (apiProcess && apiProcess.pid) {
+    try { process.kill(-apiProcess.pid); } catch { /* already stopped */ }
+    apiProcess = null;
+  }
+  if (webProcess && webProcess.pid) {
+    try { process.kill(-webProcess.pid); } catch { /* already stopped */ }
+    webProcess = null;
   }
 });

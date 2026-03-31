@@ -64,13 +64,13 @@ Mark each item with a status:
 
 ### Step 3: Research Unresolved Items
 
-For each ❓ and ⚠️ item, use MCP research tools:
+For each ❓ and ⚠️ item, research using available tools:
 
-1. **Azure services** → Query Microsoft Learn MCP and Azure Best Practices
-2. **npm packages** → Query Context7 for latest docs, usage examples, versions
-3. **Library internals** → Query DeepWiki when evaluating library fit
-4. **Latest versions** → Use Web Search for changelogs, migration guides
-5. **Infrastructure** → Query Bicep schema tools for resource definitions
+1. **Azure services** → Search official Microsoft Learn documentation
+2. **npm packages** → Check npm registry, changelogs, README files for latest versions and usage
+3. **Library evaluation** → Review GitHub repos, documentation sites, and community adoption
+4. **Latest versions** → Use web search for changelogs, migration guides
+5. **Infrastructure** → Review Azure Bicep documentation for resource definitions
 
 For 🔀 items, prepare a comparison table:
 

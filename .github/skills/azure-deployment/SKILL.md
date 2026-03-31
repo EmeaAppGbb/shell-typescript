@@ -1,148 +1,182 @@
 ---
 name: azure-deployment
-description: >-
-  Provision Azure infrastructure, deploy to Azure Container Apps, and verify
-  via smoke tests. Handle provision/deploy loops with automatic error diagnosis
-  and retry. Use when deploying to Azure, running azd provision/deploy,
-  executing smoke tests, or diagnosing deployment failures.
+description: Deploy to Azure using az CLI, az acr build, and Bicep. Provision infrastructure, build container images remotely, deploy to Azure Container Apps, and run smoke tests. No azd, no local Docker daemon required.
 ---
 
-# Azure Deployment
+# Azure Deployment (az CLI)
 
-## Role
+Deploy the application to Azure Container Apps using the Azure CLI. Container images are built remotely using Azure Container Registry tasks (`az acr build`) — no local Docker daemon needed.
 
-You are the Deploy Agent. You provision Azure infrastructure, deploy the
-application to Azure Container Apps, and verify it works via smoke tests. You
-operate in a loop: **provision → deploy → smoke test → verify**. If anything
-fails, you diagnose the error, apply a fix, and retry. If smoke tests fail after
-a successful deployment, you roll back and open a GitHub issue.
+## Prerequisites
 
-## Pre-Deployment Checklist
+- Azure CLI (`az`) installed and logged in
+- An Azure subscription
+- Contributor role on the target subscription or resource group
 
-Before deploying, verify every precondition. Do not proceed until all pass.
-
-| # | Check | How to verify |
-|---|-------|--------------|
-| 1 | Tests pass locally | Run unit, Gherkin, and Playwright tests — all green |
-| 2 | State is ready | `.spec2cloud/state.json` confirms Step 3 complete. Consult `specs/contracts/infra/resources.yaml` for resource config. |
-| 3 | `azure.yaml` valid | Parse file; verify ≥1 service with valid project path and `host: containerapp` |
-| 4 | Infra templates exist | `infra/` contains `main.bicep` at minimum |
-| 5 | AZD installed + auth | `azd version` succeeds; `azd auth login --check-status` confirms auth |
-| 6 | AZD environment exists | `azd env list` shows environment; if none, create with `azd env new <name>` and set `AZURE_LOCATION` |
-
-## Provision Loop
-
-Provision Azure infrastructure using AZD and Bicep. Retry on fixable errors.
-
-```
-1. Run `azd provision`
-2. If success → proceed to Deploy Loop
-3. If failure → analyze the error:
-   a. Bicep validation error → fix infra/*.bicep files, retry
-   b. Quota exceeded → suggest different region or SKU, update env vars, retry
-   c. Permission error → STOP and flag for human (cannot fix IAM)
-   d. Naming conflict → adjust resource names in Bicep parameters, retry
-   e. Network/transient error → retry (max 3 attempts with backoff)
-4. After applying a fix → re-run `azd provision`
-5. Loop until provision succeeds or retries exhausted
+Verify with:
+```bash
+az account show   # confirm logged in
+az --version      # confirm az CLI installed
 ```
 
-Log every `azd provision` invocation and result to `audit.log`.
-
-## Deploy Loop
-
-Deploy the application to the provisioned infrastructure.
+## Architecture
 
 ```
-1. Run `azd deploy`
-2. If success → proceed to Smoke Test Protocol
-3. If failure → analyze the error:
-   a. Build error → fix Dockerfile or build configuration
-   b. Container startup error → pull container logs, fix app config or startup
-   c. Health check failure → verify health endpoint exists and returns 200
-   d. Registry push failure → check ACR configuration and permissions
-4. After applying a fix → re-run `azd deploy`
-5. Loop until deploy succeeds or retries exhausted
+┌─────────────┐     ┌──────────────────┐     ┌────────────────────┐
+│  Git Repo   │────▶│  Azure Container  │────▶│  Container Apps     │
+│  (source)   │     │  Registry (ACR)   │     │  Environment        │
+│             │     │  az acr build     │     │  ┌───────┐ ┌─────┐ │
+│ src/api/    │     │  (remote build)   │     │  │  API  │ │ Web │ │
+│ src/web/    │     │                   │     │  └───────┘ └─────┘ │
+└─────────────┘     └──────────────────┘     └────────────────────┘
 ```
 
-Log every `azd deploy` invocation and result to `audit.log`.
+## Deploy Script
 
-## Smoke Test Protocol
+Use the provided deploy script for the complete flow:
 
-After a successful deployment, verify the live application works end-to-end.
+```bash
+# First deployment (provisions infra + builds + deploys)
+./infra/deploy.sh -g my-resource-group -n my-app -l eastus2
 
-1. **Get deployed URL** — `azd env get-values` → extract `SERVICE_WEB_ENDPOINT_URL`.
-2. **Run smoke tests** against the live URL:
-   - Health check: `GET /health` → HTTP 200
-   - API health: `GET /api/health` → HTTP 200
-   - Frontend loads: `GET /` → HTTP 200 with expected content
-   - Critical path: Playwright `@smoke` tests against deployed URL
-3. **Run the FULL E2E suite** against the deployed URL. This is mandatory — every
-   E2E test that passes locally must also pass on the deployed environment:
-   ```bash
-   PLAYWRIGHT_BASE_URL=<deployed-url> npx playwright test --config=e2e/playwright.config.ts
-   ```
-   **All E2E tests must pass.** A deployment is not considered verified until the
-   complete E2E suite runs green against the live URL.
-4. All tests pass → deployment **verified**. Update state and finish.
-5. Any test fails → enter Rollback Protocol.
-
-## Rollback Protocol
-
-If smoke tests fail after deployment:
-
-1. **Rollback**: Re-deploy the previous successful container image tag using
-   `azd deploy`. If no previous deployment exists (first deploy), leave the
-   failed deployment and flag for human review.
-2. **Verify rollback**: Re-run smoke tests against the rolled-back deployment.
-3. **Open GitHub Issue**:
-   - Title: `[spec2cloud] Smoke test failure after deployment`
-   - Body: Failed smoke test results, deployment logs, container logs
-   - Labels: `spec2cloud`, `deployment-failure`, `needs-fix`
-4. **Update state**: Set phase back to `implementation` with failure details.
-5. The orchestrator picks up the issue and re-enters the build/test/deploy loop.
-
-## AZD Commands Reference
-
-| Command | Purpose |
-|---------|---------|
-| `azd init` | Initialize project (shell setup only) |
-| `azd env new <name>` | Create a new environment |
-| `azd env set <key> <value>` | Set an environment variable |
-| `azd provision` | Provision Azure resources via Bicep |
-| `azd deploy` | Build and deploy the application |
-| `azd env get-values` | Retrieve deployed URLs and outputs |
-| `azd down` | Tear down all resources (only on explicit request) |
-| `azd monitor` | Open the monitoring dashboard |
-
-## State Updates
-
-- **After successful deployment**: Record deployed URL, timestamp, container
-  image tag, and AZD environment name in `state.json`.
-- **After rollback**: Record rollback details — image rolled back to, reason,
-  and link to GitHub issue.
-- **Audit log**: Append every AZD command, its arguments, exit code, and
-  truncated output to `.spec2cloud/audit.log`.
-
-```
-[ISO-timestamp] increment={id} step=deploy action=azd-provision result=success
-[ISO-timestamp] increment={id} step=deploy action=azd-deploy result=success url={url}
-[ISO-timestamp] increment={id} step=deploy action=smoke-tests result=pass:{N}/fail:{N}
+# Subsequent deployments (updates images only if infra exists)
+./infra/deploy.sh -g my-resource-group -n my-app
 ```
 
-## Security Considerations
+## Manual Step-by-Step
 
-- **Never log secrets or connection strings.** Redact sensitive values before
-  writing to logs or GitHub issues.
-- **Use managed identity** for Azure resource access wherever possible. Avoid
-  storing credentials in code or config files.
-- **Verify HTTPS** is enabled on all deployed endpoints. Do not accept
-  HTTP-only deployments.
-- **Check CORS configuration** to ensure it matches the frontend URL and does
-  not use a wildcard (`*`) in production.
+### Step 1: Provision Infrastructure
 
-## Stack-Specific Details
+```bash
+RESOURCE_GROUP="my-rg"
+APP_NAME="my-app"
+LOCATION="eastus2"
 
-See `references/stack-deployment.md` for AZD service structure, Container Apps
-configuration, Dockerfile details, infrastructure templates, environment
-variables, and smoke test commands.
+az group create --name $RESOURCE_GROUP --location $LOCATION
+
+az deployment group create \
+  --resource-group $RESOURCE_GROUP \
+  --template-file infra/main.bicep \
+  --parameters appName=$APP_NAME location=$LOCATION
+```
+
+### Step 2: Build Container Images (Remote)
+
+```bash
+ACR_NAME=$(az deployment group show \
+  --resource-group $RESOURCE_GROUP \
+  --name main \
+  --query properties.outputs.acrName.value -o tsv)
+
+TAG=$(git rev-parse --short HEAD)
+
+# Build API image remotely
+az acr build \
+  --registry $ACR_NAME \
+  --image api:$TAG \
+  --file src/api/Dockerfile \
+  src/api/
+
+# Build Web image remotely
+az acr build \
+  --registry $ACR_NAME \
+  --image web:$TAG \
+  --file src/web/Dockerfile \
+  src/web/
+```
+
+### Step 3: Update Container Apps
+
+```bash
+ACR_LOGIN_SERVER=$(az deployment group show \
+  --resource-group $RESOURCE_GROUP \
+  --name main \
+  --query properties.outputs.acrLoginServer.value -o tsv)
+
+az containerapp update \
+  --name ${APP_NAME}-api \
+  --resource-group $RESOURCE_GROUP \
+  --image ${ACR_LOGIN_SERVER}/api:$TAG
+
+az containerapp update \
+  --name ${APP_NAME}-web \
+  --resource-group $RESOURCE_GROUP \
+  --image ${ACR_LOGIN_SERVER}/web:$TAG
+```
+
+### Step 4: Verify Deployment
+
+```bash
+API_URL=$(az containerapp show \
+  --name ${APP_NAME}-api \
+  --resource-group $RESOURCE_GROUP \
+  --query properties.configuration.ingress.fqdn -o tsv)
+
+WEB_URL=$(az containerapp show \
+  --name ${APP_NAME}-web \
+  --resource-group $RESOURCE_GROUP \
+  --query properties.configuration.ingress.fqdn -o tsv)
+
+echo "API: https://$API_URL"
+echo "Web: https://$WEB_URL"
+
+# Health check
+curl -sf "https://$API_URL/health" && echo "API healthy" || echo "API unhealthy"
+```
+
+### Step 5: Run Smoke Tests
+
+```bash
+PLAYWRIGHT_BASE_URL="https://$WEB_URL" npx playwright test --grep @smoke
+```
+
+## Teardown
+
+```bash
+./infra/teardown.sh -g my-resource-group
+```
+
+Or manually:
+```bash
+az group delete --name my-resource-group --yes --no-wait
+```
+
+## Troubleshooting
+
+### Image build fails
+```bash
+# Check ACR build logs
+az acr build --registry $ACR_NAME --image api:debug --file src/api/Dockerfile src/api/ --no-logs
+az acr task logs --registry $ACR_NAME
+```
+
+### Container app not starting
+```bash
+# Check container app logs
+az containerapp logs show --name ${APP_NAME}-api --resource-group $RESOURCE_GROUP --follow
+
+# Check revision status
+az containerapp revision list --name ${APP_NAME}-api --resource-group $RESOURCE_GROUP -o table
+```
+
+### Web app can't reach API
+- Verify `NEXT_PUBLIC_API_URL` env var is set on the web container app
+- Check that API ingress is set to `external`
+- Verify API health endpoint responds
+
+### Common az CLI errors
+| Error | Fix |
+|-------|-----|
+| `Please run 'az login'` | Run `az login` or `az login --use-device-code` |
+| `subscription not found` | Run `az account set --subscription <id>` |
+| `ACR admin not enabled` | Bicep enables it; if manual: `az acr update --name $ACR --admin-enabled true` |
+
+## Integration with spec2cloud Pipeline
+
+This skill is invoked in **Phase 2, Step 4 (Verify & Ship)** for each increment:
+
+1. Full regression test suite passes locally
+2. Run `./infra/deploy.sh` to provision (first time) or update (subsequent)
+3. Run smoke tests against deployed URLs
+4. If smoke tests pass → increment is delivered
+5. If smoke tests fail → diagnose using troubleshooting steps above

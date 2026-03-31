@@ -83,7 +83,7 @@ Produce a single infrastructure contract at `specs/contracts/infra/resources.yam
    - Environment variables and secrets the resource needs
    - Dependencies between resources
    - Networking: ingress rules, CORS configuration, internal-only access
-3. Consider the deployment target (Azure Container Apps via AZD) and existing
+3. Consider the deployment target (Azure Container Apps via `az` CLI and `./infra/deploy.sh`) and existing
    `infra/` Bicep templates.
 4. Flag any gaps between current infrastructure and what the features require.
 

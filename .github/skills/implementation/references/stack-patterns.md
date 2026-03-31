@@ -92,10 +92,10 @@ cd src/web && npx vitest run
 ### Integration slice (Cucumber + Playwright per feature)
 
 ```bash
-# Start Aspire environment
-aspire start
-aspire wait api --status healthy
-aspire wait web --status healthy
+# Start dev servers
+cd src/api && npm run dev &
+cd src/web && npm run dev &
+# Or use: npm run dev:all
 
 # Cucumber for a specific feature
 npx cucumber-js --tags "@{feature}"

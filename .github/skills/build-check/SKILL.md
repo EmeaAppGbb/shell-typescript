@@ -5,22 +5,21 @@ description: Verify that all project services (API and Web) build successfully. 
 
 # Build Check
 
-Verify builds succeed before proceeding with tests or deployment.
+Verify builds succeed before proceeding with tests.
 
 ## Build Commands
 
-| Service | Source Build | Docker Build |
-|---------|------------|--------------|
-| API (TypeScript) | `cd src/api && npm run build` | `docker build -f src/api/Dockerfile .` |
-| Web (Next.js) | `cd src/web && npm run build` | `docker build -f src/web/Dockerfile .` |
+| Service | Build Command |
+|---------|--------------|
+| API (TypeScript) | `cd src/api && npm run build` |
+| Web (Next.js) | `cd src/web && npm run build` |
 
 ## Steps
 
-1. **Identify services** — Read `azure.yaml` or scan `src/` for service directories
-2. **Build each service** — Run the source build command for each service
+1. **Identify services** — Scan `src/` for service directories (api, web)
+2. **Build each service** — Run the build command for each service
 3. **Capture errors** — Collect compilation errors, type errors, and warnings
-4. **Docker build** (if preparing for deployment) — Run Docker build for each Dockerfile
-5. **Report** — Summarize build status per service
+4. **Report** — Summarize build status per service
 
 ## Output Format
 
@@ -38,3 +37,4 @@ Details:
 
 - Web (Next.js) requires `output: 'standalone'` in `next.config.ts`
 - API uses TypeScript with Express
+- No Docker or container builds — verify source builds only

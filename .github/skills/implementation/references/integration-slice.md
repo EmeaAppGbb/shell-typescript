@@ -5,8 +5,8 @@
 After BOTH the API and Web slices are complete (all their tests green), wire
 them together and verify end-to-end behavior. The key task is **replacing any
 mock API calls in the Web slice with real fetch calls to the running API**. All
-integration tests run against the **Aspire environment** (`aspire start`), which
-orchestrates API and Web services identically to production.
+integration tests run against **locally-started dev servers** (API on port 5001,
+Web on port 3000).
 
 ## Procedure
 
@@ -32,10 +32,12 @@ orchestrates API and Web services identically to production.
       d. If the build fails, fix type mismatches between the mock responses
          and the real API responses — the contract types are the source of truth.
 
-3.  Start the Aspire environment (if not already running):
-      aspire start
-      aspire wait api --status healthy
-      aspire wait web --status healthy
+3.  Start the dev servers (if not already running):
+      cd src/api && npm run dev &
+      cd src/web && npm run dev &
+      # Or use: npm run dev:all
+      # Wait for API on http://localhost:5001/health
+      # Wait for Web on http://localhost:3000
 
 4.  Verify Playwright browsers are installed:
       npx playwright install --with-deps
@@ -83,7 +85,7 @@ orchestrates API and Web services identically to production.
   integration slice. Every data fetch in the frontend must hit the real API
   server. If a mock is still active, the e2e tests are not truly validating
   integration.
-- **Keep the Aspire environment running** across iterations. Only restart if
+- **Keep the dev servers running** across iterations. Only restart if
   configuration changes require it.
 - Run only the relevant feature's e2e tests during this slice. Do not run the
   full Playwright suite yet — that happens in the regression check.
@@ -108,10 +110,10 @@ Before marking the integration slice as done, verify:
 ## Test Commands
 
 ```bash
-# Start Aspire environment
-aspire start
-aspire wait api --status healthy
-aspire wait web --status healthy
+# Start dev servers
+cd src/api && npm run dev &
+cd src/web && npm run dev &
+# Or use: npm run dev:all
 
 # Cucumber for a specific feature
 npx cucumber-js --tags "@{feature}"

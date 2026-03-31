@@ -28,9 +28,7 @@ Fast scan for known vulnerabilities and obvious patterns:
 
 - **Dependency CVE scan**: Check dependency manifests against known vulnerability databases.
   - npm: `npm audit` / advisory database
-  - Python: `pip-audit` / safety database
   - Java: OWASP dependency-check
-  - .NET: `dotnet list package --vulnerable`
   - Go: `govulncheck`
 - **Hardcoded secrets scan**: Search for patterns indicating embedded credentials.
   - API keys, tokens, passwords in source files

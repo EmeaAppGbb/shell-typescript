@@ -31,12 +31,12 @@ After a step or phase completes (and human gate approved, where applicable):
 | Increment contracts | `[increment] {id}/contracts — contracts generated` |
 | Increment slice | `[impl] {id}/{slice} — slice green` |
 | Increment all tests green | `[impl] {id} — all tests green` |
-| Increment delivered | `[increment] {id} — delivered` |
-| All increments complete | `[release] All increments delivered — product complete` |
+| Increment complete | `[increment] {id} — complete` |
+| All increments complete | `[release] All increments complete — product verified` |
 
 ## Why Increment-Level Commits
 
-Each increment is a self-contained delivery. Commits at increment boundaries mean:
+Each increment is a self-contained unit. Commits at increment boundaries mean:
 - `git log --oneline --grep="\[increment\]"` shows the delivery timeline
-- Each delivered increment is a revertable, deployable unit
+- Each completed increment is a revertable unit
 - Mid-increment commits at slice granularity create resumable checkpoints

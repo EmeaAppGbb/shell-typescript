@@ -33,14 +33,14 @@ is driven by automated tests generated from those specifications.
 ## File Organization
 ```
 specs/          → Specifications (PRD, FRDs, Gherkin)
-specs/contracts/→ Contracts (API specs per feature, infrastructure resources)
-specs/tech-stack.md → Resolved tech stack (all technology decisions, wiring, deployment)
+specs/contracts/→ Contracts (API specs per feature)
+specs/tech-stack.md → Resolved tech stack (all technology decisions)
 e2e/            → Playwright end-to-end tests (integration slice)
 tests/          → Cucumber.js BDD tests (integration slice)
 src/shared/     → Contract types shared between API and Web
 src/api/        → Express.js backend (API slice)
 src/web/        → Next.js frontend (Web slice)
-infra/          → Azure infrastructure (Bicep)
+infra/          → Azure Bicep templates + deploy scripts
 .spec2cloud/    → Framework state and config
 ```
 
@@ -53,12 +53,12 @@ infra/          → Azure infrastructure (Bicep)
 ## Testing Hierarchy
 1. **Unit tests** — API slice: fastest feedback, run on every backend change
 2. **Component tests** — Web slice: build verification and component tests
-3. **Playwright e2e** — Full user flow tests, run against Aspire environment
-4. **Gherkin step definitions** — BDD behavioral tests, run against Aspire environment
+3. **Playwright e2e** — Full user flow tests against local dev servers
+4. **Gherkin step definitions** — BDD behavioral tests against local dev servers
 5. **Smoke tests** — post-deployment verification (per increment)
 
-> **All Cucumber and Playwright tests run against the Aspire environment** (`aspire start` + `aspire wait`), which orchestrates API and Web services identically to production.
-> **Iterative delivery:** Each increment goes through the full test → implement → deploy cycle. After each increment, ALL tests pass and the app is deployed.
+> **All Cucumber and Playwright tests run against locally-started dev servers** (API + Web), auto-started by test hooks when not already running.
+> **Iterative delivery:** Each increment goes through the full test → implement → verify cycle. After each increment, ALL tests pass.
 
 ## Human Gates
 The agent MUST pause and ask for human approval at these points:
@@ -67,7 +67,7 @@ The agent MUST pause and ask for human approval at these points:
 - After increment plan approval (before tech stack resolution)
 - After tech stack resolution (before first increment) — technology choices must be approved
 - Per increment: after Gherkin generation (before BDD test scaffolding)
-- Per increment: after implementation (before deployment) — via PR review
+- Per increment: after implementation — via PR review
 - Per increment: after deployment (verify it works)
 
 ## State Management
@@ -120,7 +120,6 @@ specs/
   assessment/               # Assessment outputs (per selected path)
     modernization.md
     security.md
-    cloud-native.md
   docs/                     # Extraction outputs (factual documentation)
     technology/
       stack.md
@@ -150,7 +149,7 @@ Tests are the **proof** that specifications have been implemented correctly. The
 Key rules:
 - **Tests = proof of spec completion.** A feature without passing tests is not done.
 - **Phase order is sacred.** Tests → Contracts → Implementation → Verify. Never skip or reorder.
-- **All tests must pass before advancing.** No deployment, no commit to main while any test fails.
+- **All tests must pass before advancing.** No commit to main while any test fails.
 - **Regression is mandatory.** After every change, run ALL tests — not just new ones.
 
 ### When the User Spots a Problem

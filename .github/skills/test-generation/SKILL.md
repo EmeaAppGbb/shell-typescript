@@ -156,7 +156,7 @@ project-root/
 │       │   └── dashboard.steps.ts
 │       └── support/
 │           ├── world.ts               # Cucumber World (shared state: page, request context) — DO NOT MODIFY
-│           └── hooks.ts               # Before/After hooks (Aspire startup, screenshots) — DO NOT MODIFY
+│           └── hooks.ts               # Before/After hooks (server startup, screenshots) — DO NOT MODIFY
 ├── e2e/                               # ALREADY GENERATED in Phase 3 — do not create/modify
 │   ├── playwright.config.ts
 │   ├── *.spec.ts                      # E2E flow specs (from Phase 3)

@@ -1,13 +1,13 @@
 ---
-title: spec2cloud (vNext)
-description: AI-powered spec-driven development framework with skills-based architecture, state management, and Azure deployment
+title: spec2cloud (Barebones)
+description: AI-powered spec-driven development framework with skills-based architecture and state management
 authors: [kostapetan]
 category: AI Apps & Agents
 industry: Cross-Industry
-services: [Microsoft Foundry, Azure Container Apps, Azure Container Registry, Azure Monitor]
-languages: [TypeScript, Python, .NET, BICEP]
+services: []
+languages: [TypeScript]
 frameworks: []
-tags: [spec2cloud, agentskills, skills, copilot, agents, spec-driven, azure]
+tags: [spec2cloud, agentskills, skills, copilot, agents, spec-driven]
 extensions: [github.copilot, github.copilot-chat, ms-playwright.playwright]
-version: 2.0.0-preview
+version: 2.0.0-barebones
 ---

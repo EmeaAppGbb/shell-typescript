@@ -37,5 +37,5 @@ Append every significant action to `.spec2cloud/audit.log`. Never overwrite — 
 ### Every error
 
 ```
-[2026-02-09T14:40:00Z] phase=deployment action=azd-provision result=error message="quota exceeded in eastus"
+[2026-02-09T14:40:00Z] phase=deployment action=az-deploy result=error message="quota exceeded in eastus"
 ```
